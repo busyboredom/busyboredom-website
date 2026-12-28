@@ -69,7 +69,7 @@ async fn dist(path: web::Path<(String,)>) -> HttpResponse {
 }
 
 /// Basic templating.
-#[cached(size = 20)]
+#[cached(max_size = 20)]
 fn template_composition(base_path: &'static str, content: &'static str) -> String {
     match Assets::get(base_path) {
         Some(base_file) => {
