@@ -5,7 +5,7 @@ authors = ["Charlie Wilkin <cwilkin@protonmail.com>"]
 edition = "2018"
 
 [dependencies]
-acceptxmr = { version = "0.14.0", features = ["serde", "sqlite"] }
+acceptxmr = { git = "https://github.com/busyboredom/acceptxmr", branch = "main", features = ["serde", "sqlite"] }
 actix = "0.13"
 actix-session = {version = "0.12.2", features = ["cookie-session"] }
 actix-web = "4"
