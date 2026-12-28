@@ -6,7 +6,8 @@ use std::{
 };
 
 use acceptxmr::{
-    storage::stores::Sqlite, Invoice, InvoiceId, PaymentGateway, PaymentGatewayBuilder, Subscriber,
+    storage::stores::Sqlite, Invoice, InvoiceId, PaymentGateway, PaymentGatewayBuilder,
+    PaymentGatewayStatus, Subscriber,
 };
 use actix::{prelude::Stream, Actor, ActorContext, AsyncContext, StreamHandler};
 use actix_session::Session;
@@ -54,24 +55,32 @@ pub(crate) async fn setup(
         primary_address.to_string(),
         invoice_storage,
     )
-    .daemon_url("https://node.busyboredom.com:18089".to_string())
+    .daemon_url(settings.daemon_url.clone())
     //.daemon_url("https://node.sethforprivacy.com:443".to_string())
     .daemon_login("busyboredom".to_string(), daemon_password)
     .build()
     .await
     .expect("failed to build payment gateway");
-    info!("Payment gateway created.");
+    info!(
+        "Payment gateway created (daemon_url = {}).",
+        settings.daemon_url
+    );
 
-    loop {
-        match payment_gateway.run().await {
-            Ok(_) => break,
-            Err(e) => {
-                error!("Failed to run payment gateway: {e}");
-                std::thread::sleep(Duration::from_secs(5));
+    let runner_gateway = payment_gateway.clone();
+    tokio::spawn(async move {
+        loop {
+            match runner_gateway.run().await {
+                Ok(_) => {
+                    info!("Payment gateway running.");
+                    break;
+                }
+                Err(e) => {
+                    error!("Failed to run payment gateway: {e}");
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                }
             }
         }
-    }
-    info!("Payment gateway running.");
+    });
 
     // Watch for invoice updates and deal with them accordingly.
     let gateway_copy = payment_gateway.clone();
@@ -185,10 +194,24 @@ async fn checkout(
             session.get("checkout_info")?.unwrap_or_default()
         }
     };
-    let invoice_id = payment_gateway
+    if !matches!(payment_gateway.status().await, PaymentGatewayStatus::Running) {
+        warn!("AcceptXMR checkout requested while payment gateway is not running.");
+        return Ok(HttpResponse::ServiceUnavailable()
+            .append_header(CacheControl(vec![CacheDirective::NoStore]))
+            .body("Payment gateway is currently unavailable."));
+    }
+    let invoice_id = match payment_gateway
         .new_invoice(1_000_000_000, 2, 5, json!(checkout_info).to_string())
         .await
-        .unwrap();
+    {
+        Ok(id) => id,
+        Err(e) => {
+            error!("Failed to create AcceptXMR invoice: {e}");
+            return Ok(HttpResponse::ServiceUnavailable()
+                .append_header(CacheControl(vec![CacheDirective::NoStore]))
+                .body("Payment gateway is currently unavailable."));
+        }
+    };
     session.insert("id", invoice_id)?;
     Ok(HttpResponse::Ok()
         .append_header(CacheControl(vec![CacheDirective::NoStore]))

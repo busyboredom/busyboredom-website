@@ -43,6 +43,25 @@
           src = ./.;
           RUST_MIN_STACK = "33554434";
           singleStep = true;
+          cargoVendorDir = craneLib.vendorCargoDeps {
+            src = ./.;
+            outputHashes = {
+              "git+https://github.com/busyboredom/acceptxmr?branch=main#55cf795f46034f00cb1892ba4257cc5f25fe73f4" =
+                "sha256-kn85r0rOf/0YHuEeA3ESDQ+Mqxr0DN9dnTs535GstPE=";
+            };
+            overrideVendorGitCheckout =
+              ps: drv:
+              if pkgs.lib.any (p: p.name == "acceptxmr") ps then
+                drv.overrideAttrs {
+                  # acceptxmr's unused `testing-utils` member references a
+                  # nonexistent `README.md`, which breaks crane's `cargo package -l`.
+                  postPatch = ''
+                    touch testing-utils/README.md
+                  '';
+                }
+              else
+                drv;
+          };
         };
 
         nixosModule =
@@ -60,6 +79,7 @@
               with cfg;
               pkgs.writeText "config.toml" ''
                 data_dir="${dataDir}"
+                daemon_url="${daemonUrl}"
               '';
           in
           {
@@ -72,6 +92,14 @@
                   default = "/var/lib/busyboredom-website";
                   description = lib.mdDoc ''
                     The directory where busyboredom-website stores its data files.
+                  '';
+                };
+
+                daemonUrl = mkOption {
+                  type = types.str;
+                  default = "https://node.busyboredom.com:18089";
+                  description = lib.mdDoc ''
+                    URL of the Monero daemon RPC endpoint used by the AcceptXMR demo.
                   '';
                 };
 

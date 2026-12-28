@@ -5,8 +5,7 @@ version = 4
 [[package]]
 name = "acceptxmr"
 version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01a23ae5807193d992c8099820fc1dad8741a47994b3620540ca689e49fe377f"
+source = "git+https://github.com/busyboredom/acceptxmr?branch=main#55cf795f46034f00cb1892ba4257cc5f25fe73f4"
 dependencies = [
  "backoff",
  "bincode",
