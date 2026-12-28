@@ -60,6 +60,7 @@
               with cfg;
               pkgs.writeText "config.toml" ''
                 data_dir="${dataDir}"
+                daemon_url="${daemonUrl}"
               '';
           in
           {
@@ -72,6 +73,14 @@
                   default = "/var/lib/busyboredom-website";
                   description = lib.mdDoc ''
                     The directory where busyboredom-website stores its data files.
+                  '';
+                };
+
+                daemonUrl = mkOption {
+                  type = types.str;
+                  default = "https://node.busyboredom.com:18089";
+                  description = lib.mdDoc ''
+                    URL of the Monero daemon RPC endpoint used by the AcceptXMR demo.
                   '';
                 };
 

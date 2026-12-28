@@ -136,9 +136,15 @@ struct Args {
     config_file: String,
 }
 
+fn default_daemon_url() -> String {
+    "https://node.busyboredom.com:18089".to_string()
+}
+
 #[derive(Deserialize)]
 struct Settings {
     data_dir: String,
+    #[serde(default = "default_daemon_url")]
+    daemon_url: String,
 }
 
 #[derive(Deserialize)]
